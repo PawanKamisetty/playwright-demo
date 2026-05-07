@@ -1,0 +1,99 @@
+# .github/workflows/playwright.yml
+# Runs your Playwright tests on every push and pull request
+# Uses sharding (4 parallel CI agents) + parallelism (2 workers each)
+
+name: Playwright Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  # ─────────────────────────────────────────────
+  # JOB 1: Run tests in 4 parallel shards
+  # Each shard runs on its own CI machine
+  # ─────────────────────────────────────────────
+  test:
+    name: "Shard ${{ matrix.shard }} of 4"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false   # Don't cancel other shards if one fails
+      matrix:
+        shard: [1, 2, 3, 4]   # 4 CI agents run in parallel
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests (Shard ${{ matrix.shard }}/4)
+        run: npx playwright test --shard=${{ matrix.shard }}/4
+        env:
+          CI: true
+
+      # Save the blob report as a GitHub artifact
+      # Each shard uploads its own blob — merged in next job
+      - name: Upload blob report
+        if: always()   # Upload even if tests fail
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-reports/
+          retention-days: 7
+
+  # ─────────────────────────────────────────────
+  # JOB 2: Merge all shard reports into one HTML
+  # Runs after ALL 4 shards complete
+  # ─────────────────────────────────────────────
+  merge-reports:
+    name: Merge Reports
+    runs-on: ubuntu-latest
+    needs: test          # Wait for all shards to finish
+    if: always()         # Run even if some shards failed
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Download ALL blob reports from all 4 shards
+      - name: Download all blob reports
+        uses: actions/download-artifact@v4
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+
+      # Merge them into one clean HTML report
+      - name: Merge reports
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+
+      # Upload the final merged HTML report
+      - name: Upload merged HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30

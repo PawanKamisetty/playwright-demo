@@ -1,0 +1,20 @@
+{
+  "name": "playwright-demo",
+  "version": "1.0.0",
+  "description": "Playwright E2E tests with parallelism and sharding on saucedemo.com",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:parallel": "npx playwright test --workers=4",
+    "test:headed": "npx playwright test --headed",
+    "test:debug": "npx playwright test --debug",
+    "test:shard1": "npx playwright test --shard=1/4",
+    "test:shard2": "npx playwright test --shard=2/4",
+    "test:shard3": "npx playwright test --shard=3/4",
+    "test:shard4": "npx playwright test --shard=4/4",
+    "test:merge-reports": "npx playwright merge-reports --reporter html ./blob-reports",
+    "report": "npx playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0"
+  }
+}
