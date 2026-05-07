@@ -17,7 +17,7 @@ exports.test = base.extend({
     const loginPage = new LoginPage(page);
     await loginPage.goto();
     await use(loginPage);
-    // No teardown needed — browser closes automatically
+    // No teardown needed —> browser closes automatically
   },
 
   // ─────────────────────────────────────────────
